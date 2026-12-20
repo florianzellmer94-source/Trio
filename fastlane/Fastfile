@@ -134,13 +134,7 @@ platform :ios do
       key_content: "#{FASTLANE_KEY}"
     )
 
-    previous_build_number = latest_testflight_build_number(
-      app_identifier: "#{BUNDLE_ID}",
-      api_key: api_key,
-    )
-
-    current_build_number = previous_build_number + 1
-
+    current_build_number = ENV.fetch("GITHUB_RUN_NUMBER", "1").to_i
     increment_build_number(
       xcodeproj: "#{GITHUB_WORKSPACE}/Trio.xcodeproj",
       build_number: current_build_number
@@ -148,7 +142,7 @@ platform :ios do
     
     File.write(stage_file, 'match')
     match(
-      type: "appstore",
+      type: "adhoc",
       git_basic_authorization: Base64.strict_encode64("#{GITHUB_REPOSITORY_OWNER}:#{GH_PAT}"),
       app_identifier: [
         "#{BUNDLE_ID}",
@@ -169,7 +163,7 @@ platform :ios do
     }
     missing_app_group = lambda do
       app_group_identifiers.keys.reject do |id|
-        profile = FastlaneCore::ProvisioningProfile.parse(ENV["sigh_#{id}_appstore_profile-path"])
+        profile = FastlaneCore::ProvisioningProfile.parse(ENV["sigh_#{id}_adhoc_profile-path"])
         Array(profile.dig("Entitlements", "com.apple.security.application-groups")).include?(app_group)
       end
     end
@@ -178,7 +172,7 @@ platform :ios do
     unless stale.empty?
       UI.important("Regenerating profiles without #{app_group}: #{stale.join(', ')}")
       match(
-        type: "appstore",
+        type: "adhoc",
         force: true,
         readonly: false, # setup_ci sets MATCH_READONLY=true, which blocks creating profiles
         git_basic_authorization: Base64.strict_encode64("#{GITHUB_REPOSITORY_OWNER}:#{GH_PAT}"),
@@ -228,7 +222,7 @@ platform :ios do
     )
 
     gym(
-      export_method: "app-store",
+      export_method: "ad-hoc",
       scheme: "Trio",
       output_name: "Trio.ipa",
       configuration: "Release",
@@ -337,7 +331,7 @@ platform :ios do
     )
     
     match(
-      type: "appstore",
+      type: "adhoc",
       force: false,
       verbose: true,
       git_basic_authorization: Base64.strict_encode64("#{GITHUB_REPOSITORY_OWNER}:#{GH_PAT}"),
@@ -369,7 +363,7 @@ platform :ios do
     find_bundle_id("#{BUNDLE_ID}")
 
     match(
-      type: "appstore",
+      type: "adhoc",
       git_basic_authorization: Base64.strict_encode64("#{GITHUB_REPOSITORY_OWNER}:#{GH_PAT}"),
       app_identifier: [],
     )
